@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dano's Academy - Versão Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .page-transition { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .progress-dot { transition: all 0.3s ease; }
+        .active-dot { width: 1.5rem; background-color: #2563eb; }
+        .custom-scroll { max-height: 45vh; overflow-y: auto; padding-right: 8px; }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+        
+        /* Estilos específicos dos apps originais */
+        .speech-bubble { position: relative; background: #f1f5f9; color: #0f172a; padding: 1.25rem; border-radius: 1rem; margin-bottom: 1.5rem; border: 1px solid #e2e8f0; }
+        .speech-bubble::after { content: ''; position: absolute; top: -10px; left: 20px; border-width: 0 10px 10px; border-style: solid; border-color: #f1f5f9 transparent; }
+        .receipt-paper { background: white; color: #334155; padding: 1.5rem; border-radius: 0.5rem; font-family: monospace; border: 1px solid #e2e8f0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-10">
+
+    <header class="bg-white border-b sticky top-0 z-50 p-4 flex justify-between items-center shadow-sm">
+        <h1 class="font-black italic text-xl tracking-tighter">DANO'S <span class="text-blue-600">ACADEMY</span></h1>
+        <div id="xp-badge" class="bg-slate-900 text-white text-[10px] px-3 py-1 rounded-full font-black">XP: <span id="xp-val">0</span> / 1960</div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4">
+        
+        <div id="screen-login" class="space-y-6 pt-6 page-transition">
+            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200 text-center">
+                <div class="text-6xl mb-4">👤</div>
+                <h2 class="text-2xl font-black text-slate-800">Identificação</h2>
+                <input type="text" id="staff-name" class="w-full p-4 border-2 border-slate-100 rounded-2xl mb-4 focus:border-blue-500 outline-none font-bold text-center" placeholder="Teu nome...">
+                <button onclick="saveName()" class="w-full py-4 bg-blue-600 rounded-2xl font-black text-white shadow-lg active:scale-95 transition-all">COMEÇAR AGORA</button>
+            </div>
+        </div>
+        
+        <div id="screen-menu" class="hidden space-y-6 pt-6 page-transition">
+            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200 text-center">
+                <h2 class="text-2xl font-black text-slate-800">Fala, <span id="user-display-name">Caio</span>!</h2>
+                <p class="text-slate-500 font-medium text-sm">Treinamento oficial Dano's. Seleciona um módulo.</p>
+            </div>
+            
+            <div class="grid gap-3">
+                <button id="btn-admin" onclick="showAdminPanel()" class="hidden p-6 bg-amber-500 rounded-3xl border-2 border-transparent shadow-sm flex items-center gap-4 text-white">
+                    <span class="text-3xl">👑</span>
+                    <div><h3 class="font-black uppercase text-sm">Painel do Caio</h3><p class="text-[9px] font-bold opacity-80 uppercase">Ranking do Staff</p></div>
+                </button>
+                <button onclick="startStudy('abertura')" class="p-6 bg-white rounded-3xl border-2 border-transparent shadow-sm flex items-center gap-4 text-left">
+                    <span class="text-3xl">🌅</span>
+                    <div><h3 class="font-black text-slate-800">Abertura Completa</h3><p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">+30 XP</p></div>
+                </button>
+                <button onclick="startStudy('fecho')" class="p-6 bg-white rounded-3xl border-2 border-transparent shadow-sm flex items-center gap-4 text-left">
+                    <span class="text-3xl">💰</span>
+                    <div><h3 class="font-black text-slate-800">Fecho & Gorjetas</h3><p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">+30 XP</p></div>
+                </button>
+                <button onclick="startQuiz()" class="p-6 bg-slate-900 rounded-3xl border-2 border-transparent shadow-sm flex items-center gap-4 text-left text-white border-blue-500/30">
+                    <span class="text-3xl">🎯</span>
+                    <div><h3 class="font-black text-sm">DESAFIO GIGANTE</h3><p class="text-[9px] font-bold text-blue-400 uppercase tracking-widest">19 Questões • 1900 XP</p></div>
+                </button>
+            </div>
+        </div>
+
+        <div id="screen-study" class="hidden space-y-6 pt-2 page-transition">
+            <div class="flex items-center justify-between px-2">
+                <button onclick="exitToMenu()" class="text-slate-400 font-black text-[10px] uppercase">✕ Sair</button>
+                <div id="study-progress-dots" class="flex gap-1"></div>
+            </div>
+            <div id="study-content" class="min-h-[500px]"></div>
+            <div class="flex gap-3 pt-2">
+                <button id="btn-prev" onclick="prevPage()" class="flex-1 py-4 bg-slate-200 rounded-2xl font-black text-slate-600 text-sm">Anterior</button>
+                <button id="btn-next" onclick="nextPage()" class="flex-1 py-4 bg-blue-600 rounded-2xl font-black text-white text-sm">Seguinte</button>
+            </div>
+        </div>
+
+        <div id="screen-quiz" class="hidden space-y-6 pt-4 page-transition">
+            <div id="quiz-content"></div>
+        </div>
+
+        <div id="screen-admin" class="hidden space-y-6 pt-6 page-transition">
+            <div class="bg-white p-6 rounded-[2.5rem] shadow-xl border border-slate-100">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-black text-slate-800 uppercase italic">Ranking Staff</h2>
+                    <button onclick="exitToMenu()" class="text-slate-400 font-bold text-xs">FECHAR</button>
+                </div>
+                <div id="admin-list" class="space-y-3 custom-scroll"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const firebaseConfig = {
+  apiKey: "AIzaSyBwkT3qIM5uAnYhN2ZlJwg6O4v9CEix9Vw",
+  authDomain: "danos-academy.firebaseapp.com",
+  databaseURL: "https://danos-academy-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "danos-academy",
+  storageBucket: "danos-academy.firebasestorage.app",
+  messagingSenderId: "170923271959",
+  appId: "1:170923271959:web:15e55b83ea544a59117952"
+        }
+    firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let staffName = "";
+        let currentXP = 0;
+        let currentPage = 0;
+        let currentModule = '';
+        let currentQuizIndex = 0;
+        let studyXPAdded = { abertura: false, fecho: false };
+
+        const manuals = {
+            abertura: [
+                { title: "1. Luzes e Clima", img: "💡", text: `<b>Quadro Elétrico:</b> Localiza o quadro e liga todos os disjuntores que têm <u>pontos pretos</u> por cima.<br><br><b>Luzes Reguláveis:</b> No botão direito da parede, ajusta para o <b>Nível 20</b>.<br><br><b>AC:</b> No Inverno coloca a 27ºC (quente). No Verão coloca a 18ºC (frio).` },
+                { title: "2. Acesso e Som", img: "🎵", text: `<b>Portas:</b> Vai à receção buscar as chaves. Abre as 3 portas principais: 1. Principal, 2. Kids Playground e 3. Tennis.<br><br><b>Som:</b> Liga o amplificador <u>AUDAC MTX48</u>. Liga o Tablet e insere o <b>PIN: 000009</b>. Seleciona a playlist 'Danos' no Spotify.` },
+                { title: "3. TVs e Jogos", img: "📺", text: `<b>Configuração:</b> Consulta o <b>Plano de Jogos</b> do dia. Sintoniza canais desportivos variados (Canais 2, 3, 5, 7, 10, 11).<br><br><b>Dica:</b> Verifica se a TV é Samsung ou LG, pois os comandos são diferentes!` },
+                { title: "4. Sistemas e Caixa", img: "🖥️", text: `<b>POS:</b> No primeiro terminal faz 'Iniciar o Dia'. Nos outros tablets e POS faz 'Abrir Caixa'.<br><br><b>TPAs:</b> Botão Verde > Supervisor > Ativar (Abertura) > Não Utilizar > <b>Código Secreto: 1709</b>.<br><br><b>Fundo:</b> Retira <b>400€</b> da caixa azul no cofre e divide entre as caixas.` },
+                { title: "5. Computador", img: "💻", text: `<b>Sessão:</b> Abre o PC (vê a Lista de Códigos).<br><br><b>Web:</b> Abre os e-mails e o site <b>www.wheresthematch.com</b> para acompanhar os jogos do dia junto com o Plano.` },
+                { title: "6. Sala e Frigoríficos", img: "🍷", text: `<b>Frigoríficos:</b> Liga a luz dos vinhos com a sequência: <b>"lamp" + "+" + "lamp"</b>.<br><br><b>Reposição:</b> Verifica águas e vinhos. Garante que cada estação de trabalho está limpa e organizada com menus e talheres.` }
+            ],
+            fecho: [
+                { title: "Protocolo Multibanco", img: "💳", text: `<b>Passo 1:</b> Insere o SUBTOTAL no TPA.<br><br><b>Passo 2 (Pergunta):</b> "Deseja adicionar a taxa de serviço sugerida?"<br><br><b>Passo 3:</b> Se o cliente aceitar, insere o valor correspondente à Service Charge no campo <b>Gratificação</b> do TPA.` },
+                { title: "MB: Gorjeta Diferente", img: "✍️", text: `Se o cliente aceitar dar gorjeta mas num <b>VALOR DIFERENTE</b> dos 10%:<br><br>1. Insere esse valor no campo Gratificação do TPA.<br>2. <u>APAGA</u> a Service Charge no sistema.<br>3. Adiciona a gorjeta nova na secção <b>Gratificaciones</b> do sistema.` },
+                { title: "Protocolo Dinheiro", img: "💵", text: `<b>Passo 1:</b> Recebe o valor do SUBTOTAL. Nunca o total com gorjeta, a menos que o cliente peça.<br><br><b>Passo 2:</b> Traz <u>SEMPRE</u> o troco à mesa (conforme o protocolo de serviço).<br><br><b>Passo 3:</b> Se sobrar gorjeta, guarda depois do troco ser entregue.` },
+                { title: "CASH: OBRIGATÓRIO", img: "⚠️", text: `<b>MUITO IMPORTANTE:</b> Em todos os pagamentos em DINHEIRO, tens de obrigatoriamente <b>DELETAR/APAGAR</b> a Service Charge no sistema do computador antes de fechar a mesa.` },
+                { title: "Fecho com Desconto", img: "📉", text: `Se houver desconto, tens de fazer a conta manual:<br><br><b>Subtotal Real = Total Final - Service Charge.</b><br><br>Garante que cobras o subtotal certo antes de perguntar pela gorjeta.` }
+            ]
+        };
+
+        const quizData = [
+            // ORIGINAIS DO ASA.HTML
+            { q: "Qual o nível das luzes reguláveis na abertura?", opts: ["Nível 10", "Nível 50", "Nível 20", "Nível 100"], correct: 2 },
+            { q: "Sequência para ligar a luz dos vinhos?", opts: ["On/Off", "Lamp + Lamp", "Lamp + Plus + Lamp", "Menu"], correct: 2 },
+            { q: "PIN do tablet do som?", opts: ["1234", "0000", "000009", "1709"], correct: 2 },
+            { q: "O que fazer com a Service Charge no CASH?", opts: ["Manter", "Cobrar", "APAGAR (Delete) no sistema", "Mudar"], correct: 2 },
+            { q: "Código para ativar os TPAs?", opts: ["1111", "0009", "1709", "1234"], correct: 2 },
+            { q: "No MB, se o cliente der gorjeta diferente, onde registas?", opts: ["Não registo", "Service Charge", "Gratificaciones", "Descontos"], correct: 2 },
+            
+            // APP 1: 5 QUESTÕES (CASH MASTER)
+            { type: "app1", q: "Multibanco - Padrão", desc: "Cliente quer pagar com Multibanco. Não há descontos. Ele aceita pagar a taxa de serviço sugerida (10%).", sub: 50, tot: 55, opts: ["Digitar €55 no TPA e fechar mesa", "Digitar €50 no TPA + €5 em 'Gratificação'. Fechar como MB no sistema.", "Apagar Service Charge e cobrar €50 no TPA."], correct: 1 },
+            { type: "app1", q: "Dinheiro - Sem Desconto", desc: "Mesa de €100 (Subtotal). O cliente entrega uma nota de €100 e diz que não quer deixar gorjeta.", sub: 100, tot: 110, opts: ["Fechar como CASH direto no sistema.", "Apagar Service Charge no sistema e fechar €100 como CASH.", "Cobrar €110 e dizer que a taxa é obrigatória."], correct: 1 },
+            { type: "app1", q: "Multibanco - Gorjeta Extra", desc: "Conta de €80 (Subtotal). O cliente diz: 'Arredonde para €100 no cartão'.", sub: 80, tot: 88, opts: ["Digitar €100 direto no TPA.", "TPA: €80 + €20 Gratificação. No sistema: APAGAR Service Charge e adicionar €20 em 'Gratificaciones'.", "Dizer que só pode dar os 10% (€8)."], correct: 1 },
+            { type: "app1", q: "Dinheiro - Com Troco", desc: "Conta de €40 (Subtotal). Cliente entrega €50 em dinheiro. Ele não disse nada sobre gorjeta ainda.", sub: 40, tot: 44, opts: ["Ficar com os €10 de gorjeta e fechar a mesa.", "Apagar Service Charge, fechar €40 CASH e levar €10 de troco à mesa.", "Cobrar €44 e dar €6 de troco."], correct: 1 },
+            { type: "app1", q: "Multibanco - Com Desconto", desc: "Cliente tem 20% desconto. Subtotal era €100, agora é €80. Ele quer pagar os 10% de gorjeta SOBRE O NOVO VALOR.", sub: 80, tot: 88, opts: ["TPA: €80 + €8 Gratificação. Fechar no sistema como MB.", "TPA: €100 + €10 Gratificação."], correct: 0 },
+
+            // APP 2: 4 QUESTÕES (DIÁLOGO)
+            { type: "app2", speech: "O serviço foi excelente, pode cobrar o valor total que está aí no papel (€55).", sub: 50, tot: 55, opts: ["Digitar €55 no valor inicial do TPA", "TPA: Digitar €50 -> Selecionar 'Sim' para Gratificação -> Digitar €5", "Confirmar o valor no POS e passar o cartão por €55 sem dizer nada"], correct: 1 },
+            { type: "app2", speech: "Vou pagar o total da conta (€110) mas quero pagar em DINHEIRO.", sub: 100, tot: 110, opts: ["Cobrar €110 e fechar a mesa no sistema", "Apagar Service Charge no POS, cobrar €100 e aceitar os €10 como gorjeta manual", "Pedir para pagar em cartão"], correct: 1 },
+            { type: "app2", speech: "A conta com desconto deu €44. Pode cobrar o total no cartão!", sub: 40, tot: 44, opts: ["Digitar €44 no TPA e fechar", "TPA: €40 (Subtotal) + €4 (Gratificação). Verificar se o total no TPA bate com os €44 do papel", "Apenas passar os €44"], correct: 1 },
+            { type: "app2", speech: "Quero pagar com cartão, mas não quero deixar gorjeta hoje.", sub: 80, tot: 88, opts: ["Digitar €80 no TPA e selecionar 'Não' em Gratificação", "Digitar €88 no TPA e fechar", "Dizer que a taxa é obrigatória"], correct: 0 },
+
+            // APP 3: 4 QUESTÕES (MATEMÁTICA DO PAPEL)
+            { type: "app3", desc: "Mesa de Staff. O pessoal teve desconto. Tu olhas para o papel e vês o total final de <b>€44.00</b>. O papel discrimina €4 de Service Charge.", paper: { sub: "€50.00", disc: "- €10.00", sc: "€4.00", tot: "€44.00" }, correctVal: "€40.00", opts: ["€44.00", "€40.00", "€50.00"] },
+            { type: "app3", desc: "Mesa VIP com 20% de desconto. O papel mostra o Total Final de <b>€176.00</b>. A Service Charge é de €16.", paper: { sub: "€200.00", disc: "- €40.00", sc: "€16.00", tot: "€176.00" }, correctVal: "€160.00", opts: ["€160.00", "€176.00", "€200.00"] },
+            { type: "app3", desc: "Almoço rápido com desconto de morador. O papel diz: Total <b>€13.20</b>. A Service Charge é €1.20.", paper: { sub: "€15.00", disc: "- €3.00", sc: "€1.20", tot: "€13.20" }, correctVal: "€12.00", opts: ["€13.20", "€15.00", "€12.00"] },
+            { type: "app3", desc: "Grupo Grande. O papel mostra: Total <b>€330.00</b>. Service Charge discriminada de €30.00.", paper: { sub: "€375.00", disc: "- €75.00", sc: "€30.00", tot: "€330.00" }, correctVal: "€300.00", opts: ["€330.00", "€300.00", "€375.00"] }
+        ];
+
+        function saveName() {
+            staffName = document.getElementById('staff-name').value.trim();
+            if(staffName.length < 2) return;
+            document.getElementById('user-display-name').innerText = staffName;
+            document.getElementById('screen-login').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            if(staffName.toLowerCase() === "caio") document.getElementById('btn-admin').classList.remove('hidden');
+        }
+
+        function updateXP(val) { currentXP += val; document.getElementById('xp-val').innerText = currentXP; }
+
+        function startStudy(mod) {
+            currentModule = mod; currentPage = 0;
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-study').classList.remove('hidden');
+            renderPage();
+        }
+
+        function renderPage() {
+            const p = manuals[currentModule][currentPage];
+            document.getElementById('study-content').innerHTML = `
+                <div class="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4 page-transition h-full flex flex-col">
+                    <div class="text-5xl text-center">${p.img}</div>
+                    <h2 class="text-xl font-black text-slate-800 text-center uppercase">${p.title}</h2>
+                    <div class="text-slate-600 text-sm leading-relaxed custom-scroll bg-slate-50 p-4 rounded-2xl">${p.text}</div>
+                </div>`;
+            const dots = document.getElementById('study-progress-dots');
+            dots.innerHTML = manuals[currentModule].map((_, i) => `<div class="h-1.5 rounded-full progress-dot ${i === currentPage ? 'active-dot' : 'w-1.5 bg-slate-200'}"></div>`).join('');
+            document.getElementById('btn-prev').style.visibility = currentPage === 0 ? 'hidden' : 'visible';
+            document.getElementById('btn-next').innerText = currentPage === manuals[currentModule].length - 1 ? 'Concluir (+30 XP)' : 'Seguinte';
+        }
+
+        function nextPage() {
+            if (currentPage < manuals[currentModule].length - 1) { currentPage++; renderPage(); } 
+            else { if(!studyXPAdded[currentModule]) { updateXP(30); studyXPAdded[currentModule] = true; } exitToMenu(); }
+        }
+
+        function prevPage() { if (currentPage > 0) { currentPage--; renderPage(); } }
+
+        function startQuiz() {
+            currentQuizIndex = 0;
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-quiz').classList.remove('hidden');
+            renderQuiz();
+        }
+
+        function renderQuiz() {
+            const q = quizData[currentQuizIndex];
+            let content = '';
+
+            if (!q.type) { // ORIGINAIS
+                content = `<div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200"><h3 class="text-lg font-black mb-6">${q.q}</h3>`;
+            } else if (q.type === 'app1') { // APP 1
+                content = `<div class="bg-slate-900 text-white p-8 rounded-[2.5rem] shadow-xl"><div class="text-blue-400 text-[10px] font-black mb-2 uppercase tracking-widest">${q.q}</div><p class="text-lg font-bold mb-6">${q.desc}</p><div class="grid grid-cols-2 gap-4 mb-6 text-center bg-slate-800 p-4 rounded-xl border border-slate-700"><div><div class="text-[9px] text-slate-500 uppercase">Subtotal</div><div class="text-xl font-black">€${q.sub.toFixed(2)}</div></div><div><div class="text-[9px] text-slate-500 uppercase">Total</div><div class="text-xl font-black text-blue-400">€${q.tot.toFixed(2)}</div></div></div>`;
+            } else if (q.type === 'app2') { // APP 2
+                content = `<div class="bg-slate-800 text-white p-8 rounded-[2.5rem] shadow-xl"><div class="speech-bubble font-bold italic text-slate-900">"${q.speech}"</div><div class="grid grid-cols-2 gap-4 mb-6 text-center"><div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700"><div class="text-[8px] text-slate-500 uppercase">Subtotal</div><div class="text-md font-black">€${q.sub.toFixed(2)}</div></div><div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700"><div class="text-[8px] text-blue-500 uppercase">Total (10%)</div><div class="text-md font-black text-blue-400">€${q.tot.toFixed(2)}</div></div></div>`;
+            } else if (q.type === 'app3') { // APP 3
+                content = `<div class="bg-slate-900 text-white p-8 rounded-[2.5rem] shadow-xl"><p class="text-sm font-bold mb-4 leading-snug">${q.desc}</p><div class="receipt-paper text-[11px] mb-6"><div class="flex justify-between"><span>SUBTOTAL</span> <span>${q.paper.sub}</span></div><div class="flex justify-between text-red-500"><span>DESCONTO</span> <span>${q.paper.disc}</span></div><div class="flex justify-between font-black border-t mt-1 pt-1"><span>SERVICE CHARGE</span> <span>${q.paper.sc}</span></div><div class="flex justify-between font-black text-blue-700 text-sm mt-1"><span>TOTAL FINAL</span> <span>${q.paper.tot}</span></div></div><p class="text-center text-[10px] font-black text-blue-400 uppercase mb-3">Valor a digitar no TPA?</p>`;
+            }
+
+            content += `<div class="grid gap-3">${q.opts.map((opt, i) => `<button onclick="checkQuiz(${i}, this)" class="quiz-btn w-full p-4 bg-slate-50 border-2 border-transparent hover:border-blue-500 rounded-2xl text-left text-sm font-bold text-slate-700 transition-all">${opt}</button>`).join('')}</div></div>`;
+            document.getElementById('quiz-content').innerHTML = content;
+        }
+
+        function checkQuiz(idx, btn) {
+            const q = quizData[currentQuizIndex];
+            const isCorrect = q.type === 'app3' ? q.opts[idx] === q.correctVal : idx === q.correct;
+            
+            document.querySelectorAll('.quiz-btn').forEach(b => b.disabled = true);
+            if (isCorrect) {
+                btn.classList.add('border-green-500', 'bg-green-50');
+                updateXP(100);
+                setTimeout(() => {
+                    if (currentQuizIndex < quizData.length - 1) { currentQuizIndex++; renderQuiz(); } 
+                    else { finishQuiz(); }
+                }, 800);
+            } else {
+                btn.classList.add('border-red-500', 'bg-red-50');
+                alert("Mano, esse erro no caixa custa caro! Revisa o manual."); exitToMenu();
+            }
+        }
+
+        function finishQuiz() {
+            database.ref('rankings/' + Date.now()).set({ nome: staffName, xp: currentXP, data: new Date().toLocaleString() }).then(() => {
+                document.getElementById('quiz-content').innerHTML = `
+                    <div class="bg-slate-900 p-10 rounded-[2.5rem] text-center text-white space-y-6">
+                        <div class="text-6xl animate-bounce">🏆</div>
+                        <h2 class="text-3xl font-black italic">TURN-OVER!</h2>
+                        <p class="text-slate-400">Boa, ${staffName}! Chegaste aos ${currentXP} XP. Mostra ao Caio!</p>
+                        <button onclick="location.reload()" class="w-full py-4 bg-blue-600 rounded-2xl font-black uppercase">Finalizar Turno</button>
+                    </div>`;
+            });
+        }
+
+        function exitToMenu() {
+            document.querySelectorAll('main > div').forEach(d => d.classList.add('hidden'));
+            document.getElementById('screen-menu').classList.remove('hidden');
+        }
+
+        function showAdminPanel() {
+            const list = document.getElementById('admin-list');
+            list.innerHTML = '<p class="text-center p-4">A carregar...</p>';
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-admin').classList.remove('hidden');
+            database.ref('rankings').once('value', (s) => {
+                list.innerHTML = '';
+                const data = []; s.forEach(c => data.push(c.val()));
+                data.sort((a,b) => b.xp - a.xp).forEach(i => {
+                    list.innerHTML += `<div class="flex justify-between p-4 bg-slate-50 rounded-2xl mb-2 border border-slate-100"><span class="font-black text-xs uppercase">${i.nome}</span><span class="bg-blue-600 text-white px-3 py-1 rounded-full text-[10px] font-black">${i.xp} XP</span></div>`;
+                });
+            });
+        }
+    </script>
+</body>
+</html>
